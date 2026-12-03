@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F4E78"><title>Controle Financeiro</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--tx:#1b1f24;--mut:#667381;--pri:#1F4E78;--ok:#2e7d32;--bad:#c62828;--bd:#dde3ea;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10151b;--card:#1a222b;--tx:#e8edf2;--mut:#9aa7b4;--pri:#6aa8e0;--ok:#66bb6a;--bad:#ef5350;--bd:#2b3743;color-scheme:dark}}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,Arial,sans-serif}
+#v{padding:12px 12px 84px;max-width:560px;margin:auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:0 0 10px}
+h3{margin:0 0 8px;font-size:16px}.sec{margin:14px 4px 8px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:3px 0}.b{border-top:1px solid var(--bd);margin-top:4px;padding-top:6px;font-weight:700}
+.ok{color:var(--ok)}.bad{color:var(--bad)}small{color:var(--mut)}
+label{display:block;margin:0 0 8px;color:var(--mut);font-size:13px}
+input,select{width:100%;box-sizing:border-box;padding:10px;margin-top:3px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+button{padding:11px 14px;border:0;border-radius:8px;background:var(--pri);color:#fff;font:inherit;font-weight:600;width:100%}
+button.x{width:auto;background:transparent;color:var(--bad);padding:4px 8px}
+.bar{height:6px;background:var(--bd);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:none;color:var(--mut);border-radius:0;padding:12px 4px}nav button.on{color:var(--pri);box-shadow:inset 0 3px 0 var(--pri)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;text-align:right;border-bottom:1px solid var(--bd)}td:first-child,th:first-child{text-align:left}
+.sc{overflow-x:auto}
+</style></head><body>
+<div id="v"></div>
+<nav><button onclick="go(0)">Resumo</button><button onclick="go(1)">Lançar</button><button onclick="go(2)">Plano</button><button onclick="go(3)">Ano</button></nav>
+<script>
+const K="cf_v1",FN=["Adiantamento","Líquido"],MS=["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+const def={adi:1579.76,liq:1882.54,pct:15,pa:0,cats:[{n:"Gasolina",t:"N",a:0,l:500},{n:"Cartão de crédito",t:"N",a:700,l:0},{n:"Água e energia",t:"N",a:500,l:0},{n:"Mercado",t:"N",a:300,l:300},{n:"Saídas e lazer",t:"D",a:0,l:400}],tx:[]};
+let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}S=S||JSON.parse(JSON.stringify(def));
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const R=v=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const e=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const n=el=>parseFloat(String(el.value).replace(",","."))||0;
+let tab=0,m=today().slice(0,7);
+const go=i=>{tab=i;draw()},sv=()=>{save();draw()};
+function cats(){const c=S.cats,tp=(S.adi+S.liq)*S.pct/100,pl=tp-S.pa,sa=c.reduce((x,y)=>x+y.a,0),sl=c.reduce((x,y)=>x+y.l,0);
+return [{n:"Renda",t:"R",a:S.adi,l:S.liq},...c,{n:"Imprevistos e outros",t:"D",a:S.adi-sa-S.pa,l:S.liq-sl-pl,auto:1},{n:"Poupança",t:"P",a:S.pa,l:pl,auto:1}]}
+function calc(mm){const T={};cats().forEach(c=>T[c.n]=c);const r={cat:{},R:[0,0],N:[0,0],D:[0,0],P:[0,0]};
+S.tx.filter(x=>x.d.startsWith(mm)).forEach(x=>{const c=T[x.c];if(!c)return;const i=x.f=="A"?0:1;r[c.t][i]+=x.v;(r.cat[x.c]=r.cat[x.c]||[0,0])[i]+=x.v});return r}
+const row=(a,v)=>`<div class=row><span>${a}</span><span>${R(v)}</span></div>`;
+function vResumo(){const r=calc(m);let h=`<label>Mês<input type=month value="${m}" onchange="m=this.value||m;draw()"></label>`;
+const card=(t,i)=>{const rn=i<2?r.R[i]:r.R[0]+r.R[1],g=i<2?r.N[i]+r.D[i]:r.N[0]+r.N[1]+r.D[0]+r.D[1],p=i<2?r.P[i]:r.P[0]+r.P[1],s=rn-g-p;
+return `<div class=card><h3>${t}</h3>${row("Recebido",rn)}${row("Gastos",g)}${row("Poupado",p)}<div class="row b"><span>Sobrou</span><span class="${s<0?"bad":"ok"}">${R(s)}</span></div></div>`};
+h+=card(FN[0],0)+card(FN[1],1)+card("Total do mês",2)+`<h3 class=sec>Por categoria (real / planejado)</h3>`;
+h+=cats().filter(c=>c.t!="R").map(c=>[0,1].map(i=>{const pl=i?c.l:c.a,re=(r.cat[c.n]||[0,0])[i];if(!pl&&!re)return"";const bad=c.t!="P"&&re>pl,pc=pl>0?Math.min(100,re/pl*100):100;
+return `<div class=card><div class=row><span>${e(c.n)} <small>${FN[i]}</small></span><span class="${bad?"bad":""}">${R(re)} / ${R(pl)}</span></div><div class=bar><i style="width:${pc}%;background:var(${bad?"--bad":c.t=="P"?"--pri":"--ok"})"></i></div></div>`}).join("")).join("");
+return h}
+function add(){const d=$("fd").value,v=n($("fv"));if(!d||v<=0){alert("Informe a data e um valor maior que zero.");return}
+S.tx.push({d,desc:$("fe").value.trim(),c:$("fc").value,f:$("ff").value,v});m=d.slice(0,7);sv()}
+const $=id=>document.getElementById(id);
+function del(i){if(confirm("Apagar este lançamento?")){S.tx.splice(i,1);sv()}}
+function vLanc(){const T={};cats().forEach(c=>T[c.n]=c.t);
+const l=S.tx.map((x,i)=>({...x,i})).filter(x=>x.d.startsWith(m)).sort((a,b)=>b.d.localeCompare(a.d));
+return `<div class=card><h3>Novo lançamento</h3><label>Data<input type=date id=fd value="${today()}"></label><label>Descrição<input id=fe placeholder="Ex.: supermercado"></label>
+<label>Categoria<select id=fc>${cats().map(c=>`<option>${e(c.n)}</option>`).join("")}</select></label>
+<label>Sai do / entra no<select id=ff><option value=A>Adiantamento</option><option value=L>Líquido</option></select></label>
+<label>Valor (R$)<input id=fv inputmode=decimal placeholder="0,00"></label><button onclick="add()">Adicionar</button></div>
+<h3 class=sec>Lançamentos de ${MS[+m.slice(5)-1]}/${m.slice(0,4)}</h3>`+(l.length?l.map(x=>`<div class=card><div class=row><span>${e(x.desc||x.c)}</span><b>${T[x.c]=="R"?"+":"−"}${R(x.v)}</b></div><div class=row><small>${x.d.split("-").reverse().join("/")} · ${e(x.c)} · ${FN[x.f=="A"?0:1]}</small><button class=x onclick="del(${x.i})">Apagar</button></div></div>`).join(""):"<small>Nenhum lançamento neste mês.</small>")}
+function vPlano(){const C=cats(),neg=C.some(c=>c.auto&&(c.a<-.005||c.l<-.005));
+const inp=(k,v,st="0.01")=>`<input type=number step=${st} value="${v}" onchange="S.${k}=n(this);sv()">`;
+return `<div class=card><h3>Renda do mês</h3><div class=g><label>Adiantamento${inp("adi",S.adi)}</label><label>Líquido${inp("liq",S.liq)}</label></div>
+<div class=g><label>% para poupar${inp("pct",S.pct,"1")}</label><label>Poupança que sai do adiantamento${inp("pa",S.pa)}</label></div></div>
+<h3 class=sec>Gastos planejados</h3>`+(neg?`<div class=card><span class=bad>Atenção: o planejado passou da renda de uma quinzena. Reduza algum gasto.</span></div>`:"")+
+S.cats.map((c,i)=>`<div class=card><div class=row><b>${e(c.n)}</b><button class=x onclick="if(confirm('Remover categoria?')){S.cats.splice(${i},1);sv()}">Remover</button></div><div class=g><label>Adiantamento<input type=number step=0.01 value="${c.a}" onchange="S.cats[${i}].a=n(this);sv()"></label><label>Líquido<input type=number step=0.01 value="${c.l}" onchange="S.cats[${i}].l=n(this);sv()"></label></div></div>`).join("")+
+C.filter(c=>c.auto).map(c=>`<div class=card><b>${c.n}</b> <small>(automático)</small>${[0,1].map(i=>`<div class=row><span>${FN[i]}</span><span class="${(i?c.l:c.a)<-.005?"bad":""}">${R(i?c.l:c.a)}</span></div>`).join("")}</div>`).join("")+
+`<div class=card><h3>Nova categoria</h3><label>Nome<input id=nn></label><label>Tipo<select id=nt><option value=N>Necessidade</option><option value=D>Desejo</option></select></label><button onclick="if($('nn').value.trim()){S.cats.push({n:$('nn').value.trim(),t:$('nt').value,a:0,l:0});sv()}">Adicionar categoria</button></div>
+<button style="background:var(--bad)" onclick="if(confirm('Apagar TODOS os lançamentos?')){S.tx=[];sv()}">Apagar todos os lançamentos</button>`}
+function vAno(){const y=m.slice(0,4);let ac=0,tr=[0,0,0,0];const rows=MS.map((nm,i)=>{const r=calc(y+"-"+String(i+1).padStart(2,"0")),rc=r.R[0]+r.R[1],g=r.N[0]+r.N[1]+r.D[0]+r.D[1],p=r.P[0]+r.P[1],s=rc-g-p;ac+=p;[rc,g,p,s].forEach((v,k)=>tr[k]+=v);
+return `<tr><td>${nm}</td><td>${R(rc)}</td><td>${R(g)}</td><td>${R(p)}</td><td class="${s<0?"bad":""}">${R(s)}</td></tr>`}).join("");
+const meta=(S.adi+S.liq)*(1-S.pct/100)*3,pc=meta>0?Math.min(100,ac/meta*100):0;
+return `<h3 class=sec>${y}</h3><div class=card><h3>Reserva de emergência</h3>${row("Guardado no ano",ac)}${row("Meta (3 meses de custo de vida)",meta)}<div class=bar><i style="width:${pc}%;background:var(--pri)"></i></div><small>${pc.toFixed(0)}% da meta</small></div>
+<div class="card sc"><table><tr><th>Mês</th><th>Receitas</th><th>Gastos</th><th>Poupado</th><th>Sobrou</th></tr>${rows}<tr><th>Total</th><th>${R(tr[0])}</th><th>${R(tr[1])}</th><th>${R(tr[2])}</th><th>${R(tr[3])}</th></tr></table></div>`}
+function draw(){$("v").innerHTML=[vResumo,vLanc,vPlano,vAno][tab]();document.querySelectorAll("nav button").forEach((b,i)=>b.classList.toggle("on",i==tab))}
+draw();
+</script></body></html>
